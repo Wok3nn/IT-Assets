@@ -1,0 +1,41 @@
+# Phase 5E only; combine with compose.acceptance.yml, never the remote SQL overlay.
+# No existing service/network/volume is replaced. SQL has no published ports.
+services:
+  sql-acceptance:
+    image: ${ACCEPTANCE_SQL_IMAGE:?Pin the reviewed SQL Server 2022 image digest}
+    platform: linux/amd64
+    hostname: it-assets-phase5e-sql
+    user: "10001:0"
+    entrypoint: ["/bin/bash", "/acceptance/sqlserver-entrypoint.sh", "start"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "3072"
+    volumes:
+      - phase5e_sql:/var/opt/mssql
+      - ../scripts/acceptance/sqlserver-entrypoint.sh:/acceptance/sqlserver-entrypoint.sh:ro
+    secrets: [phase5e_sa_password]
+    networks: [isolated]
+    profiles: [phase5e]
+    mem_limit: 4g
+    cpus: 2.0
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 60s
+    restart: "no"
+    healthcheck:
+      test: ["CMD", "/bin/bash", "/acceptance/sqlserver-entrypoint.sh", "health"]
+      start_period: 60s
+      interval: 10s
+      timeout: 10s
+      retries: 30
+  maintenance:
+    volumes:
+      - ${ACCEPTANCE_RUN}/phase5e/private/sql_url:/phase5e-private/sql_url:ro
+volumes:
+  phase5e_sql:
+    labels:
+      it-assets.acceptance.phase: "5e"
+secrets:
+  phase5e_sa_password:
+    file: ${ACCEPTANCE_RUN}/phase5e/private/sa_password

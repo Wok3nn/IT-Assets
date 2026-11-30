@@ -1,5 +1,11 @@
 # Phase 5D — isolated Docker upgrade acceptance kit
 
+Operator update (2026-11-30): Phase 5D adoption, three original assets, configuration
+fingerprints and container recreation passed in the existing disposable project at
+`2c4efe3`. Continue with the [Phase 5E local SQL Server runbook](sqlserver-switching-acceptance.md)
+for that environment. Do not repeat this guide's fresh-project restore/adoption steps.
+The original implementation status below records what was tested locally at that time.
+
 Status: **prepared locally; Docker/live acceptance NOT executed**. This kit follows
 `8f0a255`. It changes no application features. Docker is unavailable on the implementation
 host. Do not interpret local script tests as approval to upgrade production.
@@ -250,15 +256,15 @@ other difference privately instead of expanding the exception list casually.
 
 ### Diagnose an adoption-verification failure safely
 
-After updating the acceptance checkout to the comparison fix, all three files
+After updating the acceptance checkout, all four files
 `scripts/acceptance/snapshot.mjs`, `scripts/acceptance/snapshot-validation.mjs` and
-`scripts/acceptance/snapshot-differences.mjs` must be
+`scripts/acceptance/snapshot-differences.mjs`, plus `scripts/acceptance/snapshot-sql.mjs`, must be
 present on the Docker host. The acceptance scripts are bind-mounted, so this change
 does not require rebuilding or repinning the application image. Make only these
 nonsecret scripts readable if the checkout has restrictive modes:
 
 ```bash
-chmod 644 scripts/acceptance/snapshot.mjs scripts/acceptance/snapshot-validation.mjs scripts/acceptance/snapshot-differences.mjs
+chmod 644 scripts/acceptance/snapshot.mjs scripts/acceptance/snapshot-validation.mjs scripts/acceptance/snapshot-differences.mjs scripts/acceptance/snapshot-sql.mjs
 ```
 
 For the **existing disposable acceptance project**, use its existing private env file.
@@ -381,6 +387,10 @@ The offline comparison above assumes no intentional edits. Do not classify a leg
 admin edit as data loss; preserve both before/after evidence and explain it.
 
 ## 4. SQL Server gate and exact switch sequence
+
+For Phase 5E on the existing Docker VM, use the [local isolated SQL Server plan](sqlserver-switching-acceptance.md)
+instead of this older remote-endpoint proposal. The local overlay needs no outbound
+SQL network and must not be combined with the remote SQL overlay below.
 
 STOP here until explicit approval identifies a separate disposable database and owner.
 No script creates or connects to an Azure SQL database automatically. Never use

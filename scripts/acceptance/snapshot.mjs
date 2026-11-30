@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
+import { validateSqlSnapshotUrl, sqlTablesQuery, sqlRowsQuery } from "./snapshot-sql.mjs";
 
 // Reads only disposable restore endpoints or the stopped acceptance control store.
 // Reports equality/count summaries; never serializes raw rows, settings or credentials.
@@ -14,7 +15,7 @@ let failed = false;
 try {
   diagnostic.at("INVALID_ARGUMENTS");
   const [kind, operation, label, baseline, mode = "exact"] = process.argv.slice(2);
-  if (!["inventory", "rollback-db", "configuration", "adoption"].includes(kind) || !["record", "compare"].includes(operation) ||
+  if (!["inventory", "rollback-db", "sql-inventory", "configuration", "adoption"].includes(kind) || !["record", "compare"].includes(operation) ||
       !/^[a-z0-9-]{1,60}$/.test(label ?? "") || (operation === "compare" && !/^[a-z0-9-]{1,60}$/.test(baseline ?? "")) || !["exact", "workspace", "globals"].includes(mode)) throw Error();
   diagnostic.at("DIGEST_KEY_UNAVAILABLE");
   const key = readFileSync("/acceptance-private/digest_key", "utf8");
@@ -41,23 +42,29 @@ try {
     result = { format: 1, kind: "configuration", global: fingerprint({ configuration, organization: store.organization(), enabled }), selection: fingerprint(store.state().active), enabled };
   } else {
     diagnostic.at("INVENTORY_READ_FAILED");
-    const url = readFileSync(`/acceptance-private/${kind}_url`, "utf8").trim(), parsed = new URL(url);
-    if (parsed.hostname !== kind || parsed.pathname !== "/it_assets" || parsed.username !== "acceptance" || parsed.port !== "3306") throw Error();
-    const { PrismaClient } = createRequire("/app/package.json")("@prisma/client");
+    const sql = kind === "sql-inventory";
+    const url = readFileSync(sql ? "/phase5e-private/sql_url" : `/acceptance-private/${kind}_url`, "utf8").trim();
+    if (sql) validateSqlSnapshotUrl(url);
+    else {
+      const parsed = new URL(url);
+      if (parsed.hostname !== kind || parsed.pathname !== "/it_assets" || parsed.username !== "acceptance" || parsed.port !== "3306") throw Error();
+    }
+    const { PrismaClient } = createRequire("/app/package.json")(sql ? "@it-assets/sqlserver-client" : "@prisma/client");
     db = new PrismaClient({ datasources: { db: { url } }, log: [] });
-    const tables = await db.$queryRawUnsafe("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME");
+    const tables = await db.$queryRawUnsafe(sql ? sqlTablesQuery : "SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' ORDER BY TABLE_NAME");
     if (!tables.length) throw Error();
     const records = {};
-    for (const { name } of tables) {
+    for (const { name, schemaName } of tables) {
+      if (sql && schemaName !== "dbo") throw Error();
       if (!/^[A-Za-z0-9_]+$/.test(name)) throw Error();
-      const rows = await db.$queryRawUnsafe("SELECT * FROM `" + name + "`");
+      const rows = await db.$queryRawUnsafe(sql ? sqlRowsQuery(name) : "SELECT * FROM `" + name + "`");
       const stable = rows.map(row => {
         if (name !== "User") return row;
         const copy = { ...row }; delete copy.lastLoginAt; delete copy.updatedAt; return copy;
       });
       records[name] = { count: rows.length, full: fingerprint(rows.map(serialize).sort()), stable: fingerprint(stable.map(serialize).sort()) };
     }
-    result = { format: 1, kind: "database", records };
+    result = { format: 1, kind: "database", ...(sql ? { provider: "sqlserver" } : {}), records };
   }
   if (operation === "compare") {
     diagnostic.at("EVIDENCE_READ_FAILED");
@@ -67,6 +74,7 @@ try {
       if (mode === "globals") { if (data.kind !== "configuration") throw Error(); return data.global; }
       if (mode === "workspace") {
         if (data.kind !== "database") throw Error();
+        if (data.provider !== result.provider) throw Error();
         return Object.fromEntries(Object.entries(data.records).filter(([name]) => name !== "Session").map(([name, value]) => [name, { count: value.count, stable: value.stable }]));
       }
       return data;

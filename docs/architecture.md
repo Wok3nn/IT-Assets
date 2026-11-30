@@ -70,7 +70,11 @@ process alone means ready. See [implementation and validation](unified-first-run
 The operator-run [Docker acceptance kit](docker-upgrade-acceptance.md) uses separate
 disposable restore/control volumes and a fixed-target localhost TCP ingress. Only ingress
 joins a non-internal bridge; apps/databases stay isolated. This does not authorize deployment. Docker/live
-cross-provider acceptance remains pending.
+cross-provider acceptance remains pending. The operator reports Phase 5D passed at
+`2c4efe3`; the [Phase 5E plan](sqlserver-switching-acceptance.md) adds only a disposable
+SQL Server service on the same internal network and extends protected acceptance
+snapshots. Provisioning is separately confirmed and empty-instance-only; application
+initialization/activation stay explicit UI actions. No inventory transfer is automated.
 
 ## Structure Overview
 
