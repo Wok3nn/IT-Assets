@@ -76,8 +76,12 @@ def validate_container(info, network, volume, image):
         raise ValueError("Wrong project/service")
     if info["Config"]["Hostname"] != "it-assets-phase5e-sql" or info["Config"]["Image"] != image or not IMAGE.fullmatch(image):
         raise ValueError("Wrong instance/image")
-    if info["Config"]["User"] != "10001:0" or not info["State"]["Running"]:
+    if info["Config"]["User"] != "10001:10001" or not info["State"]["Running"]:
         raise ValueError("Wrong runtime")
+    # Docker may report capability names with or without the CAP_ prefix.
+    caps = lambda key: {value.removeprefix("CAP_") for value in (info["HostConfig"].get(key) or [])}
+    if caps("CapDrop") != {"ALL"} or caps("CapAdd") != {"NET_BIND_SERVICE"}:
+        raise ValueError("Unexpected capabilities")
     if info["HostConfig"].get("PortBindings") or info["HostConfig"].get("Privileged") or info["HostConfig"].get("NetworkMode") == "host":
         raise ValueError("Unexpected exposure")
     if list(info["NetworkSettings"]["Networks"]) != [PROJECT + "_isolated"] or network.get("Internal") is not True:

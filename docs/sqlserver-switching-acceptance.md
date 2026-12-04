@@ -1,6 +1,7 @@
 # Phase 5E — isolated SQL Server switching acceptance
 
-Status: **prepared locally, not deployed or executed in Docker**. The operator reports
+Status: **operator-confirmed SQL startup healthy after the corrections below; switching
+acceptance still pending**. No Docker deployment was performed by the coding agent. The operator reports
 Phase 5D passed at `2c4efe3`: three MariaDB assets, imported configuration, recreation
 and protected fingerprints passed. Preserve all of that evidence. This phase extends
 the existing project; do not rerun the Phase 5D new-project/restore/adoption instructions.
@@ -41,8 +42,9 @@ startup minimum is not a safe total VM budget. Check resources without stopping 
 
 Required: Docker Compose v2 supporting repeated `--env-file`, Python 3.9+, existing
 managed image containing `@it-assets/sqlserver-client`, and the previously tested
-acceptance kit. SQL runs as UID 10001, GID 0 with capabilities dropped; the image's
-initial `/var/opt/mssql` ownership must support that user. Do not solve permission
+acceptance kit. SQL runs as UID 10001, GID 10001 with `cap_drop: [ALL]` and only
+`cap_add: [NET_BIND_SERVICE]`; the image's initial `/var/opt/mssql` ownership must
+support that identity. Do not solve permission
 failures by running as root or modifying existing volumes.
 
 Independent random SA and database-login passwords are file-backed in a new private
@@ -315,8 +317,9 @@ identity; readiness after each switch/recreation; counts and PASS labels; title/
 timeout/timezone checks; configured credential status; workspace access-denial results;
 failure/recovery outcomes; backup verification and off-VM protection; final MariaDB state.
 Mark live SSO/Graph, production TLS, restore rehearsal, and any unexecuted fault tests as
-**not tested**, not passed. Live Docker behavior, SQL startup/permissions and initialization
-remain operator acceptance gates; local mocks cannot certify them.
+**not tested**, not passed. The operator confirmed SQL startup/permissions healthy on
+2026-12-04 after the fixes below. Initialization, switching and other unexecuted live
+checks remain operator acceptance gates; local mocks cannot certify them.
 
 ## Local validation (2026-11-30)
 
@@ -326,3 +329,69 @@ Compose structure/isolation was checked through YAML regression tests. Docker is
 installed locally, so Compose CLI rendering, SQL image startup, live SQL/Prisma behavior,
 backups and actual switching remain unexecuted. No Docker VM, existing database or
 control volume was accessed. No application runtime code changed.
+
+## Startup corrections and updating the existing checkout (2026-12-04)
+
+The operator verified two fixes on the already-running acceptance SQL container:
+
+- `/opt/mssql/bin/sqlservr: Operation not permitted` was resolved by adding only
+  `NET_BIND_SERVICE` while retaining `cap_drop: [ALL]` and `no-new-privileges:true`.
+- `The system directory [/.system] could not be created. Access Denied.` was resolved
+  by changing `10001:0` to `10001:10001`. The existing SQL volume was owned by UID 0,
+  GID 10001 with mode 770; the corrected group provides access without changing the
+  volume owner/mode or running SQL as root.
+
+SQL is now **healthy according to the operator**. The repository incorporates those
+same settings. Provisioning/backup validation requires the corrected identity and
+exact capability policy (Docker's optional `CAP_` name prefix is accepted). It still
+rejects other identities, extra/missing capabilities, privileged/host-network operation,
+ports, wrong network, image, project, service or storage. First-creation preflight still
+refuses existing storage; it is not the command for checking this running installation.
+
+Transfer the locally supplied `phase5e-startup-fix.bundle` to the VM by your approved
+file-transfer method. From the existing Ubuntu repository root, substitute the reported
+fix commit below. These commands change only checkout files and Git metadata:
+
+```bash
+set -euo pipefail
+FIX_COMMIT=REPLACE_WITH_REPORTED_FIX_COMMIT
+RUN=/home/sysadmin/it-assets-upgrade-rehearsal/acceptance-20261118-141015
+BUNDLE=/home/sysadmin/phase5e-startup-fix.bundle
+test "$(git branch --show-current)" = codex/docker-upgrade-compatibility
+git status --short
+git diff -- docker/compose.acceptance-sql-local.yml
+# STOP if there are unrelated edits or staged changes; preserve/review them separately.
+git diff --cached --quiet
+git diff --quiet -- . ':!docker/compose.acceptance-sql-local.yml'
+# Preserve the manual startup fixes without discarding them. Do not pop this stash:
+# both corrections are incorporated by the incoming commit.
+if ! git diff --quiet -- docker/compose.acceptance-sql-local.yml; then
+  git stash push -m 'Preserve verified Phase 5E startup edits' -- docker/compose.acceptance-sql-local.yml
+fi
+git bundle verify "$BUNDLE"
+git fetch "$BUNDLE" codex/docker-upgrade-compatibility
+git merge --ff-only "$FIX_COMMIT"
+git log -1 --oneline
+
+dce() { docker compose --env-file "$RUN/compose.env" --env-file "$RUN/phase5e/compose.env" \
+  -p it-assets-v060-upgrade-acceptance -f docker/compose.acceptance.yml \
+  -f docker/compose.acceptance-sql-local.yml --profile phase5e "$@"; }
+dce config --quiet
+dce ps sql-acceptance
+SQL_ID=$(dce ps -q sql-acceptance)
+test -n "$SQL_ID"
+docker inspect --format 'user={{.Config.User}} drop={{json .HostConfig.CapDrop}} add={{json .HostConfig.CapAdd}} health={{.State.Health.Status}} image={{.Config.Image}}' "$SQL_ID"
+test -z "$(docker port "$SQL_ID")"
+```
+
+Expect `10001:10001`, drop `ALL`, add only `NET_BIND_SERVICE` (possibly with Docker's
+`CAP_` prefix), `healthy`, and the existing pinned image. Keep both existing env files,
+credentials and storage untouched. **No restart/recreation, image pull, rebuild, prepare,
+preflight or provision command is needed to apply this checkout correction.** Do not
+rerun provisioning merely to test the updated guard; it intentionally refuses an
+already-created database/login. Resume the acceptance runbook at the actual unfinished
+step only when ready, with its existing confirmation and stopped-writer requirements.
+
+Local correction validation: 93 Node tests passed (one POSIX skip), 15 offline Python
+tests passed, typecheck/lint and Bash runbook syntax/diff checks passed. Docker startup
+is operator-reported; this correction did not access the VM or any existing data.

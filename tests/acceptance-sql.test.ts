@@ -17,8 +17,10 @@ test("local SQL acceptance adds only isolated storage and no application network
   assert.equal(sql.ports, undefined);
   assert.equal(sql.network_mode, undefined);
   assert.equal(sql.privileged, undefined);
-  assert.equal(sql.user, "10001:0");
+  assert.equal(sql.user, "10001:10001");
   assert.deepEqual(sql.cap_drop, ["ALL"]);
+  assert.deepEqual(sql.cap_add, ["NET_BIND_SERVICE"]);
+  assert.deepEqual(sql.security_opt, ["no-new-privileges:true"]);
   assert.match(sql.image, /ACCEPTANCE_SQL_IMAGE:\?/);
   assert.equal(sql.environment.MSSQL_SA_PASSWORD, undefined);
   assert.deepEqual(sql.secrets, ["phase5e_sa_password"]);

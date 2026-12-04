@@ -30,8 +30,8 @@ class SqlAcceptanceTests(unittest.TestCase):
 
     def fixture(self):
         info = {"Config": {"Labels": {"com.docker.compose.project": sql.PROJECT, "com.docker.compose.service": sql.SERVICE},
-                           "Hostname": "it-assets-phase5e-sql", "Image": IMAGE, "User": "10001:0"},
-                "State": {"Running": True}, "HostConfig": {"PortBindings": {}},
+                           "Hostname": "it-assets-phase5e-sql", "Image": IMAGE, "User": "10001:10001"},
+                "State": {"Running": True}, "HostConfig": {"PortBindings": {}, "CapDrop": ["ALL"], "CapAdd": ["NET_BIND_SERVICE"]},
                 "NetworkSettings": {"Networks": {sql.PROJECT + "_isolated": {}}},
                 "Mounts": [{"Destination": "/var/opt/mssql", "Type": "volume", "Name": sql.PROJECT + "_phase5e_sql"}]}
         volume = {"Labels": {"com.docker.compose.project": sql.PROJECT, "com.docker.compose.volume": "phase5e_sql", "it-assets.acceptance.phase": "5e"}}
@@ -44,6 +44,7 @@ class SqlAcceptanceTests(unittest.TestCase):
             lambda i, n, v: i["Config"].update({"Hostname": "staging"}),
             lambda i, n, v: i["Config"].update({"Image": "untrusted"}),
             lambda i, n, v: i["Config"].update({"User": "0"}),
+            lambda i, n, v: i["Config"].update({"User": "10001:0"}),
             lambda i, n, v: i["HostConfig"].update({"PortBindings": {"1433/tcp": [{}]}}),
             lambda i, n, v: i["HostConfig"].update({"Privileged": True}),
             lambda i, n, v: i["NetworkSettings"]["Networks"].update({"outbound": {}}),
@@ -53,6 +54,19 @@ class SqlAcceptanceTests(unittest.TestCase):
         ]:
             fixture = copy.deepcopy(self.fixture()); change(*fixture)
             with self.assertRaises(ValueError): sql.validate_container(*fixture, IMAGE)
+
+    def test_only_verified_capability_exception_is_accepted(self):
+        for capability in ["NET_BIND_SERVICE", "CAP_NET_BIND_SERVICE"]:
+            info, network, volume = self.fixture()
+            info["HostConfig"]["CapAdd"] = [capability]
+            sql.validate_container(info, network, volume, IMAGE)
+        for drop, add in [(None, ["NET_BIND_SERVICE"]), ([], ["NET_BIND_SERVICE"]),
+                          (["ALL"], None), (["ALL"], []), (["ALL"], ["ALL"]),
+                          (["ALL"], ["NET_BIND_SERVICE", "SYS_ADMIN"]),
+                          (["CHOWN"], ["NET_BIND_SERVICE"])]:
+            info, network, volume = self.fixture()
+            info["HostConfig"].update(CapDrop=drop, CapAdd=add)
+            with self.assertRaises(ValueError): sql.validate_container(info, network, volume, IMAGE)
 
     def test_invalid_confirmation_never_contacts_docker(self):
         with patch.object(sql, "quiet") as quiet:
