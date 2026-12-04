@@ -5,10 +5,11 @@ import { Field } from "./field";
 import { SettingsSection, SettingsApproval, SettingsHelp } from "./settings-section";
 import { Button } from "@/components/ui/button";
 
-export function InstallationMailTimezonePanel() {
+export function InstallationMailTimezonePanel({ compact = false }: { compact?: boolean }) {
   const store = control(), mail = store.mailPublic(), timezone = store.timezone();
   return <>
-    <SettingsSection title="Email settings" status={mail ? "Enabled" : "Not enabled"}
+    <SettingsSection compact={compact} title="Email settings" status={mail ? "Enabled" : "Not enabled"}
+      summary={mail?.senderMailbox || undefined}
       description="Choose the Microsoft account and mailbox used to send email."
       help={<><p>Microsoft Graph credentials are encrypted and shared across databases. Notification choices, recipients and history stay with each workspace.</p><p>Saving sends no email and does not enable scheduled reminders. Import existing settings before enabling; older imports need the original encryption key. New installations can start with empty settings.</p></>}>
       {mail ? <Form key={mail.version} op="mail-save" version={mail.version}>
@@ -25,7 +26,8 @@ export function InstallationMailTimezonePanel() {
         <Button type="submit">Enable email settings</Button>
       </Form>}
     </SettingsSection>
-    <SettingsSection title="Timezone" status={timezone ? "Enabled" : "Not enabled"}
+    <SettingsSection compact={compact} title="Timezone" status={timezone ? "Enabled" : "Not enabled"}
+      summary={timezone?.timeZone}
       description="Set the timezone used for calendar dates."
       help={<><p>This setting applies across databases and can change which loans are due today. Existing timestamps are not rewritten; scheduled reminders remain disabled.</p><p>An import without a timezone uses the deployment timezone when enabled.</p></>}>
       {timezone ? <Form key={timezone.version} op="timezone-save" version={timezone.version}>

@@ -626,9 +626,9 @@ export class ControlStore {
       .prepare("INSERT INTO audit(action,target) VALUES(?,?)")
       .run(action, target);
   }
-  activity() {
+  activity(all = false) {
     return this.db
-      .prepare("SELECT at,action,target FROM audit ORDER BY id DESC LIMIT 15")
+      .prepare("SELECT at,action,target FROM audit ORDER BY id DESC" + (all ? "" : " LIMIT 15"))
       .all() as { at: string; action: string; target: string | null }[];
   }
   registered() {

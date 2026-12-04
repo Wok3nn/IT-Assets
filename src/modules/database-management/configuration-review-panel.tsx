@@ -4,10 +4,10 @@ import { control } from "./control-store";
 import { Form } from "./action-form";
 import { SettingsSection, SettingsApproval, SettingsHelp } from "./settings-section";
 import { Button } from "@/components/ui/button";
-export function ConfigurationReviewPanel() {
+export function ConfigurationReviewPanel({ compact = false }: { compact?: boolean }) {
   const store = control(), reviews = store.configurationReviews();
   const pending = reviews.filter(review => review.status === "pending").length;
-  return <SettingsSection title="Import existing settings" status={pending ? `${pending} awaiting review` : reviews.length ? "Reviewed" : "No import ready"}
+  return <SettingsSection compact={compact} title="Import existing settings" status={pending ? `${pending} awaiting review` : reviews.length ? "Reviewed" : "No import ready"}
     open={pending > 0} description="Compare saved database settings before choosing what to keep."
     help={<><p>Your operator captures settings offline before they appear here. This screen never reads or modifies the source database.</p><p>Imports include appearance, session length, Entra, email and timezone settings. Approved values replace shared settings across databases; only already-enabled categories take effect. Importing does not enable a category or switch databases.</p><p>The comparison uses values saved at capture time, not live database values. Secrets stay hidden. Later installation changes block an outdated import; ask your operator to capture a refreshed review. An encrypted copy allows restoration unless later edits make it unsafe.</p></>}>
     {!reviews.length && <p className="text-sm">Ask your installation operator to prepare an import from the existing database.</p>}

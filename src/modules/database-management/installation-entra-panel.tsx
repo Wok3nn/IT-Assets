@@ -4,9 +4,9 @@ import { Field } from "./field";
 import { SettingsSection, SettingsApproval } from "./settings-section";
 import { Button } from "@/components/ui/button";
 
-export function InstallationEntraPanel() {
+export function InstallationEntraPanel({ compact = false }: { compact?: boolean }) {
   const store = control(), values = store.entraPublic();
-  return <SettingsSection title="Microsoft Entra sign-in" status={values ? "Enabled" : "Not enabled"}
+  return <SettingsSection compact={compact} title="Microsoft Entra sign-in" status={values ? "Enabled" : "Not enabled"}
     description="Manage the Microsoft account connection used by this installation."
     help={<><p>Credentials are encrypted and shared across databases. Each workspace keeps its sign-in policy, users and role mappings; enabling this does not grant anyone access.</p><p>Import and review existing provider settings before enabling. A blank callback uses the public app URL; an explicit URL must match the Entra registration, including any public port.</p><p>Leave the secret blank to keep the encrypted credential. Its value is never displayed.</p></>}>
     {values ? <Form key={values.version} op="entra-save" version={values.version}>

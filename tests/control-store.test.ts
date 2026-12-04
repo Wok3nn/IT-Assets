@@ -9,6 +9,20 @@ import {
 } from "../src/modules/database-management/control-store";
 import { connectionUrl } from "../src/modules/database-management/profile-client";
 
+test("activity history can read all events without changing the default limit or selection", () => {
+  const store = new ControlStore(mkdtempSync(path.join(tmpdir(), "it-assets-activity-")));
+  try {
+    for (let index = 0; index < 20; index++) store.audit(`fixture event ${index}`);
+    const before = store.state();
+    assert.equal(store.activity().length, 15);
+    const history = store.activity(true);
+    assert.equal(history.length, 20);
+    assert.equal(history[0].action, "fixture event 19");
+    assert.equal(history[19].action, "fixture event 0");
+    assert.deepEqual(store.state(), before);
+  } finally { store.close(); }
+});
+
 test("offline enrollment, session persistence, encrypted profiles and revision fencing", async () => {
   const dir = mkdtempSync(path.join(tmpdir(), "it-assets-control-"));
   const file = path.join(dir, "bootstrap-token");

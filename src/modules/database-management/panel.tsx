@@ -1,3 +1,6 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { CompactDisclosure, dashboardGrid } from "./compact-dashboard";
 import { Form } from "./action-form";
 import type { Inspection } from "./setup-state";
 import { PanelCard } from "@/components/layout/panel-card";
@@ -8,11 +11,21 @@ import { ConnectionFields } from "./connection-fields";
 import { ActivationDialog } from "./activation-dialog";
 import { DatabaseSummary } from "./database-summary";
 export { Field } from "./field";
+function ProfileSurface({ compact, profile, active, status, children }: { compact: boolean; profile: PublicProfile; active: boolean; status?: string; children: ReactNode }) {
+  if (!compact) return <PanelCard>{children}</PanelCard>;
+  return <CompactDisclosure title={profile.name} summary={<div className="mt-2 min-w-0 space-y-1 text-sm text-slate-600 dark:text-slate-300">
+    <p>{profile.provider === "mariadb" ? "MariaDB" : "SQL Server"}{active && <span className="ml-2 font-semibold text-orange-700 dark:text-orange-300">Active</span>}</p>
+    <p className="truncate" title={`${profile.host}:${profile.port} / ${profile.database}`}>{profile.host}:{profile.port} / {profile.database}</p>
+    <p>Schema: {status ?? "Not inspected"}</p>
+  </div>}>{children}</CompactDisclosure>;
+}
+
 export function DatabasePanel({
   profiles,
   active,
   revision,
   activity,
+  activityComplete = false,
   inspections = {},
   stage = "all",
   selected,
@@ -23,11 +36,12 @@ export function DatabasePanel({
   selected?: string;
   active: string | null;
   revision: number;
+  activityComplete?: boolean;
   activity: { at: string; action: string; target: string | null }[];
 }) {
   return (
     <>
-      {stage !== "prepare" && <PanelCard>
+      {stage !== "prepare" && stage !== "all" && <PanelCard>
         <p>
           Active Database:{" "}
           <strong>
@@ -35,7 +49,10 @@ export function DatabasePanel({
           </strong>
         </p>
       </PanelCard>}
-      {["all", "connections"].includes(stage) && (
+      {stage === "all" && <h2 className="text-lg font-semibold">Database connections</h2>}
+      <div className={stage === "all" ? dashboardGrid : "space-y-4"}>
+      {stage === "all" && <CompactDisclosure title="New database connection" add><Form op="save" revision={revision}><ConnectionFields /><Button type="submit">Save connection</Button></Form></CompactDisclosure>}
+      {["connections"].includes(stage) && (
         <PanelCard>
           <details key={profiles.length} open={profiles.length === 0}>
             <summary className="mb-3 cursor-pointer text-xl font-semibold">
@@ -53,7 +70,7 @@ export function DatabasePanel({
         const status =
           evidence?.version === p.version ? evidence.status : undefined;
         return (
-          <PanelCard key={p.id}>
+          <ProfileSurface key={p.id} compact={stage === "all"} profile={p} active={p.id === active} status={status}>
             {stage === "prepare" ? <DatabaseSummary profile={p} active={p.id === active} /> : <>
             <h2 className="text-xl font-semibold">
               {p.name}
@@ -150,7 +167,7 @@ export function DatabasePanel({
                     </Form>
                   </details>
                 )}
-                {stage !== "prepare" && <Form
+                {stage !== "prepare" && <details className="border-t border-rose-200 pt-3 dark:border-rose-900"><summary className="min-h-10 cursor-pointer text-sm text-rose-700 dark:text-rose-300">Remove connection</summary><Form
                   op="remove"
                   id={p.id}
                   version={p.version}
@@ -159,25 +176,27 @@ export function DatabasePanel({
                   <Button type="submit" variant="ghost">
                     Remove saved profile
                   </Button>
-                </Form>}
+                </Form></details>}
               </div>
             )}
-          </PanelCard>
+          </ProfileSurface>
         );
       })}
+      </div>
       {activity.length > 0 && (
         <PanelCard>
-          <h2 className="text-xl font-semibold">
-            Database management activity
+          <h2 className="text-lg font-semibold">
+            Recent activity
           </h2>
-          <ul>
-            {activity.map((a, i) => (
+          <ul className="mt-2 space-y-1 break-words text-sm">
+            {activity.slice(0, activityComplete ? undefined : 5).map((a, i) => (
               <li key={i}>
                 {a.at} UTC · {a.action}{" "}
                 {profiles.find((p) => p.id === a.target)?.name}
               </li>
             ))}
           </ul>
+          {(activity.length > 5 || activityComplete) && <Link className="mt-2 inline-flex min-h-10 items-center text-sm font-medium underline" href={activityComplete ? "?" : "?history=all"}>{activityComplete ? "Show recent activity" : "View complete history"}</Link>}
         </PanelCard>
       )}
     </>

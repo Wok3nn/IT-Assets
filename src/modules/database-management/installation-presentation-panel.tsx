@@ -4,12 +4,13 @@ import { Field } from "./field";
 import { SettingsSection, SettingsApproval } from "./settings-section";
 import { Button } from "@/components/ui/button";
 import { presentationValues } from "./installation-presentation";
-export function InstallationPresentationPanel() {
+export function InstallationPresentationPanel({ compact = false }: { compact?: boolean }) {
   const store = control(), presentation = store.presentation();
   const staged = !presentation ? store.installationConfiguration() : null;
   let preview: ReturnType<typeof presentationValues> | null = null;
   try { if (staged) preview = presentationValues(staged); } catch { /* Activation reports the validation error without disclosing raw settings. */ }
-  return <SettingsSection title="Appearance & session" status={presentation ? "Enabled" : "Not enabled"}
+  return <SettingsSection compact={compact} title="Appearance & session" status={presentation ? "Enabled" : "Not enabled"}
+    summary={presentation ? `${presentation.appTitle} / ${presentation.sessionTimeoutMinutes} min` : undefined}
     description="Choose the app name, images and session length."
     help={<><p>These settings apply across databases, including when inventory is offline. Users, roles and sign-in permissions stay with each workspace.</p><p>Importing existing settings replaces shared values only after approval. Existing installations need a verified settings import; new installations can start with organization defaults.</p><p>Upload PNG logos or PNG/ICO icons up to 2 MB. Leave a file empty to keep its current image.</p></>}>
     {presentation ? <Form key={presentation.version} op="presentation-save" version={presentation.version}>
