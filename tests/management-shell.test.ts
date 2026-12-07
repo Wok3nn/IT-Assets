@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { readFileSync } from "node:fs";
 import { AppShellClient } from "../src/components/navigation/app-shell.client";
+import { SidebarFooter, SidebarSignOutButton } from "../src/components/navigation/sidebar-footer";
 
 const props = {
   appTitle: "Fixture Assets", branding: { lightLogoUrl: "/light.png", darkLogoUrl: "/dark.png" },
@@ -29,6 +30,24 @@ test("fresh setup retains setup navigation and inventory still filters navigatio
   assert.match(render("control"), /Setup progress/);
   assert.doesNotMatch(render("control"), /href="\/assets"/);
   assert.doesNotMatch(render("inventory"), /href="\/assets"/);
+});
+
+test("shared footer keeps branding, version and identical sign-out styling for both session contexts", () => {
+  for (const collapsed of [false, true]) {
+    const workspace = renderToStaticMarkup(h(SidebarSignOutButton, { collapsed }));
+    const installation = renderToStaticMarkup(h(SidebarSignOutButton, { collapsed, label: "Sign out of Database Management" }));
+    assert.equal(installation.replaceAll("Sign out of Database Management", "Sign out"), workspace);
+    const footer = renderToStaticMarkup(h(SidebarFooter, { appTitle: "Fixture Assets", collapsed, signOut: h("form", { action: "/fixture" }, h(SidebarSignOutButton, { collapsed })) }));
+    assert.match(footer, /bg-\[#F69629\]/);
+    assert.match(footer, /Dark mode/);
+    if (!collapsed) { assert.match(footer, /Fixture Assets/); assert.match(footer, /Version 0.6.0/); assert.match(footer, /w-full/); }
+    else assert.doesNotMatch(footer, /Version/);
+  }
+  const shell = readFileSync("src/modules/database-management/control-shell.tsx", "utf8");
+  assert.match(shell, /controlActions=\{!completed &&/);
+  assert.match(shell, /expanded: <Form op="logout">/);
+  assert.match(shell, /collapsed: <Form op="logout">/);
+  assert.doesNotMatch(shell, /\/api\/auth\/logout/);
 });
 test("management adapter is local-only; workspace and installation guards remain separate", () => {
   const shell = readFileSync("src/modules/database-management/management-shell.tsx", "utf8");

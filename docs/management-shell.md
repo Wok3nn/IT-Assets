@@ -19,6 +19,34 @@ remain unchanged. Inventory pages retain role-filtered navigation. Installation
 logout remains an installation action, never the workspace logout endpoint. Compact
 cards, database actions, CSRF, credentials and persistence are unchanged.
 
+## Shared footer (December 2026)
+
+Dashboard and completed Database Management now use `SidebarFooter` and
+`SidebarSignOutButton` for the same branding/version card, orange button and theme
+control, including collapsed and mobile presentation. Management no longer supplies
+Back to IT Assets/Settings footer actions. Genuine setup retains ControlExit.
+
+The visible button says Sign out in both contexts. In Database Management its
+accessible name and tooltip explicitly say Sign out of Database Management. It submits
+the existing installation `logout` server action with management context, revoking only
+the installation visit and returning to its sign-in page. Signed-out/expired clicks
+return to that same sign-in page. Workspace logout still posts to `/api/auth/logout`;
+neither implementation was changed. Installation logout never calls that endpoint or
+clears workspace cookies, and remains usable with inventory offline.
+
+Footer changes: `sidebar-footer.tsx`, `app-shell.client.tsx`, `control-shell.tsx`,
+`tests/management-shell.test.ts`, and `scripts/test-managed-http.mjs`. Regression checks
+compare actual rendered button styles and footer markup, enforce separate endpoints,
+and check installation logout cookie isolation. The optional live-database HTTP suite
+also checks that a real workspace session survives installation logout.
+
+Footer validation: 101 automated tests passed (one POSIX-only skip), typecheck, lint,
+managed build and isolated HTTP checks passed. Signed-in/out/expired and offline
+provider states render the shared footer; management logout emits only the installation
+cookie. Responsive/theme/collapse presentation is covered by rendered-component tests;
+fresh interactive visual checks and the optional real two-session database test remain
+operator checks. No existing control store or inventory was accessed.
+
 ## Changed files
 
 - `src/components/navigation/app-shell.client.tsx`: reuse regular navigation and styles.

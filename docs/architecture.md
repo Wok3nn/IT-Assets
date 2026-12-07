@@ -45,6 +45,9 @@ installations retain control navigation. Workspace links do not prefetch and ret
 their destination authorization. Installation logout remains separate. No workspace
 session, role lookup or live inventory query is needed for recovery rendering.
 Management routes stay outside the dashboard layout. See [management shell](management-shell.md).
+`SidebarFooter` owns the shared branding/version, sign-out button styling and theme
+control; the adapter supplies a session-specific form. Management uses installation
+logout, while inventory uses its existing workspace endpoint. No sessions are merged.
 Wizard cards own step navigation; server orchestration gates preparation/verification.
 Step 4 shows only the selected candidate, and Step 5 performs bounded backend readiness
 checks. See [Phase 3 UX and validation](setup-ux-refinement.md).

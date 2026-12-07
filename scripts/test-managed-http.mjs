@@ -79,6 +79,9 @@ async function post(op, values = {}, context = "setup") {
   const c = r.headers
     .getSetCookie()
     .find((s) => s.startsWith("it_assets_management_visit="));
+  if (op === "logout" && context === "management") {
+    assert.ok(r.headers.getSetCookie().every(s => s.startsWith("it_assets_management_visit=")), "Installation logout must not clear workspace cookies");
+  }
   if (c) {
     cookie = c.split(";")[0];
     if (c.includes("Max-Age=0")) cookie = "";
@@ -382,6 +385,9 @@ try {
     assert.match(protectedPage, /Back to Settings/);
     assert.ok(protectedPage.includes('href="/assets"'));
     assert.doesNotMatch(protectedPage, /Setup checklist|Review &amp; Complete/);
+    assert.match(await post("logout", {}, "management"), /Signed out/);
+    assert.equal((await fetch(base + "/dashboard", { headers: { Cookie: inventoryCookie }, redirect: "manual" })).status, 200);
+    assert.match(await post("login", creds, "management"), /Signed in/);
     assert.match(await post("save", { ...profile, name: "Second inventory", database: "it_assets_managed_" + (process.env.IT_ASSETS_TEST_RUN || "") + "b_test", revision: "1" }, "management"), /saved/);
     const secondHtml = await page(managementUrl + "/workspace");
     const secondId = getId(secondHtml.slice(secondHtml.indexOf("Second inventory")));
@@ -441,6 +447,9 @@ try {
         assert.ok(html.includes(`href="/${route}"`), `Missing navigation: ${route}`);
       assert.doesNotMatch(html, /Setup progress|Database Connections/);
       assert.match(html, /Mobile navigation/);
+      assert.match(html, /Version 0.6.0/);
+      assert.match(html, /aria-label="Sign out of Database Management"/);
+      assert.doesNotMatch(html.match(/<aside[\s\S]*?<\/aside>/)?.[0] ?? "", /Back to IT Assets|name="destination"|action="\/api\/auth\/logout"/);
     };
     assertApplicationShell(await page(managementUrl));
     assert.match(await post("login", creds, "management"), /Signed in/);

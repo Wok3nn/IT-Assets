@@ -10,7 +10,6 @@ import {
   FolderTree,
   HandCoins,
   LayoutDashboard,
-  LogOut,
   MapPin,
   Settings2,
   Shield,
@@ -21,7 +20,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { AppLogo } from "@/components/branding/app-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { APP_VERSION } from "@/lib/app-metadata";
+import { SidebarFooter, SidebarSignOutButton } from "./sidebar-footer";
 import { cn } from "@/lib/utils";
 
 const SIDEBAR_STORAGE_KEY = "app-shell-sidebar-collapsed";
@@ -80,6 +79,7 @@ type AppShellClientProps = {
   visibleNavItemIds: string[];
   mode?: "inventory" | "control" | "management";
   controlActions?: React.ReactNode;
+  managementSignOut?: { expanded: React.ReactNode; collapsed: React.ReactNode };
 };
 
 function readLegacyStoredSidebarCollapsed() {
@@ -109,6 +109,7 @@ export function AppShellClient({
   visibleNavItemIds,
   mode = "inventory",
   controlActions,
+  managementSignOut,
 }: AppShellClientProps) {
   const pathname = usePathname();
   const [isCollapsed, setIsCollapsed] = useState(
@@ -301,48 +302,14 @@ export function AppShellClient({
                 isCollapsed ? "px-3 py-4" : "px-4 py-5",
               )}
             >
-              {mode !== "inventory" ? (
+              {mode === "control" ? (
                 <div className="space-y-3">{!isCollapsed && controlActions}<ThemeToggle collapsed={isCollapsed} /></div>
-              ) : isCollapsed ? (
-                <div className="flex flex-col items-center gap-2">
-                  <form action="/api/auth/logout" method="post">
-                    <button
-                      aria-label="Sign out"
-                      className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-[#F69629] text-white transition-colors hover:bg-[#e5871e] hover:shadow-[0_12px_24px_rgba(246,150,41,0.28)] dark:text-[#2F3437] dark:hover:bg-[#ffab4b]"
-                      title="Sign out"
-                      type="submit"
-                    >
-                      <LogOut className="h-4 w-4" />
-                    </button>
-                  </form>
-                  <ThemeToggle collapsed />
-                </div>
               ) : (
-                <div className="space-y-3">
-                  <div className="rounded-2xl border border-[#efe8df] bg-slate-50/80 px-3.5 py-3 dark:border-[#464c4f] dark:bg-[#34393c]/80">
-                    <p className="text-[0.68rem] font-medium uppercase tracking-[0.22em] text-slate-500 dark:text-slate-400">
-                      Application
-                    </p>
-                    <p
-                      className="mt-1 truncate text-sm font-semibold text-slate-800 dark:text-[#fff3e4]"
-                      title={appTitle}
-                    >
-                      {appTitle}
-                    </p>
-                    <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                      Version {APP_VERSION}
-                    </p>
-                  </div>
-                  <form action="/api/auth/logout" method="post">
-                    <button
-                      className="inline-flex w-full items-center justify-center rounded-2xl bg-[#F69629] px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-[#e5871e] hover:shadow-[0_12px_24px_rgba(246,150,41,0.28)] dark:text-[#2F3437] dark:hover:bg-[#ffab4b]"
-                      type="submit"
-                    >
-                      Sign out
-                    </button>
-                  </form>
-                  <ThemeToggle />
-                </div>
+                <SidebarFooter appTitle={appTitle} collapsed={isCollapsed} signOut={
+                  mode === "management"
+                    ? (isCollapsed ? managementSignOut?.collapsed : managementSignOut?.expanded)
+                    : <form action="/api/auth/logout" method="post"><SidebarSignOutButton collapsed={isCollapsed} /></form>
+                } />
               )}
             </div>
           </aside>
@@ -363,7 +330,12 @@ export function AppShellClient({
                 {item.label}
               </Link>
             ))}
-            {mode !== "inventory" && controlActions}
+            {mode === "control" && controlActions}
+            {mode !== "control" && <div className="w-full">
+              <SidebarFooter appTitle={appTitle} signOut={mode === "management"
+                ? managementSignOut?.expanded
+                : <form action="/api/auth/logout" method="post"><SidebarSignOutButton /></form>} />
+            </div>}
           </nav>
           <main className="min-w-0 px-4 py-6 lg:px-5 lg:pl-4 2xl:px-7 2xl:pl-5">
             {children}

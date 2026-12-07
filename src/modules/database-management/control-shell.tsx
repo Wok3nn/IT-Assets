@@ -1,4 +1,5 @@
 import { AppShellClient } from "@/components/navigation/app-shell.client";
+import { SidebarSignOutButton } from "@/components/navigation/sidebar-footer";
 import { Button } from "@/components/ui/button";
 import { Form } from "./action-form";
 import { control, managed } from "./control-store";
@@ -26,7 +27,11 @@ export function ControlShell({
       }}
       initialSidebarCollapsed={initialSidebarCollapsed}
       visibleNavItemIds={[]}
-      controlActions={<ControlExit active={active} completed={completed} />}
+      controlActions={!completed && <ControlExit active={active} />}
+      managementSignOut={{
+        expanded: <Form op="logout"><SidebarSignOutButton label="Sign out of Database Management" /></Form>,
+        collapsed: <Form op="logout"><SidebarSignOutButton collapsed label="Sign out of Database Management" /></Form>,
+      }}
     >
       {children}
     </AppShellClient>
