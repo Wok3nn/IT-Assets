@@ -38,9 +38,13 @@ Local organization settings are copied only during explicit empty-database boots
 and control navigation without querying asset tables. No separate installation sidebar.
 Connection components are shared between the wizard and Settings management.
 
-`ManagementShell` chooses the existing `AppShellRoot` for an authenticated workspace
-session before and after separate installation sign-in, falling back to `ControlShell`
-when inventory is unavailable. Management routes stay outside the dashboard layout.
+`ManagementShell` reads only local completion/selection, presentation and the sidebar
+cookie. Completed installations (or older installations with an active selection) use
+`AppShellClient`'s management mode with the regular application destinations; unfinished
+installations retain control navigation. Workspace links do not prefetch and retain
+their destination authorization. Installation logout remains separate. No workspace
+session, role lookup or live inventory query is needed for recovery rendering.
+Management routes stay outside the dashboard layout. See [management shell](management-shell.md).
 Wizard cards own step navigation; server orchestration gates preparation/verification.
 Step 4 shows only the selected candidate, and Step 5 performs bounded backend readiness
 checks. See [Phase 3 UX and validation](setup-ux-refinement.md).

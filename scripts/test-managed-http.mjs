@@ -5,6 +5,7 @@ import { once } from "node:events";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 const dir = mkdtempSync(path.join(tmpdir(), "it-assets-http-")),
   base = "http://localhost:4050",
   url = base + "/setup",
@@ -426,6 +427,55 @@ try {
     }),
     /closed/,
   );
+  // Only this process's newly created disposable control store is seeded. This
+  // models a completed installation with no selection, without touching inventory.
+  if (process.env.IT_ASSETS_HTTP_FIXTURE !== "1") {
+    const fixture = new DatabaseSync(path.join(dir, "control.sqlite"));
+    try {
+      fixture.prepare("INSERT OR REPLACE INTO setup_record(key,value) VALUES (?,?)")
+        .run("completedAt", JSON.stringify("2026-12-07T00:00:00.000Z"));
+    } finally { fixture.close(); }
+    const managementUrl = base + "/settings/database-management";
+    const assertApplicationShell = (html) => {
+      for (const route of ["dashboard", "assets", "borrowed-items", "categories", "scopes", "labels", "users", "locations", "settings"])
+        assert.ok(html.includes(`href="/${route}"`), `Missing navigation: ${route}`);
+      assert.doesNotMatch(html, /Setup progress|Database Connections/);
+      assert.match(html, /Mobile navigation/);
+    };
+    assertApplicationShell(await page(managementUrl));
+    assert.match(await post("login", creds, "management"), /Signed in/);
+    assertApplicationShell(await page(managementUrl + "/workspace"));
+    assert.match(await page(workspace), /Welcome &amp; Organization/);
+    const expired = cookie;
+    assert.match(await post("logout", {}, "management"), /Signed out/);
+    assertApplicationShell(await page(managementUrl));
+    cookie = expired;
+    const denied = await fetch(managementUrl + "/workspace", { headers: { Cookie: cookies() }, redirect: "manual" });
+    assert.equal(new URL(denied.headers.get("location"), base).pathname, "/settings/database-management");
+    assertApplicationShell(await page(managementUrl));
+    assert.match(await post("save", {}, "management"), /Sign in/);
+    cookie = "";
+    assert.match(await post("login", creds, "management"), /Signed in/);
+    const expiryFixture = new DatabaseSync(path.join(dir, "control.sqlite"));
+    try { expiryFixture.exec("UPDATE session SET expires=0"); } finally { expiryFixture.close(); }
+    const expiredResponse = await fetch(managementUrl + "/workspace", { headers: { Cookie: cookies() }, redirect: "manual" });
+    assert.equal(new URL(expiredResponse.headers.get("location"), base).pathname, "/settings/database-management");
+    assertApplicationShell(await page(managementUrl));
+    cookie = "";
+    assert.equal(new URL((await fetch(base + "/assets", { redirect: "manual" })).headers.get("location"), base).pathname, "/setup");
+    for (const provider of ["mariadb", "sqlserver"]) {
+      const selected = spawnSync(process.execPath, ["--import", "tsx", "tests/fixtures/management-shell.ts", dir, provider], { encoding: "utf8" });
+      assert.equal(selected.status, 0, selected.stderr);
+      assertApplicationShell(await page(managementUrl));
+      assert.match(await post("login", creds, "management"), /Signed in/);
+      assertApplicationShell(await page(managementUrl + "/workspace"));
+      assert.match(await post("logout", {}, "management"), /Signed out/);
+      assertApplicationShell(await page(managementUrl));
+    }
+    const cleared = spawnSync(process.execPath, ["--import", "tsx", "tests/fixtures/management-shell.ts", dir, "none"], { encoding: "utf8" });
+    assert.equal(cleared.status, 0, cleared.stderr);
+    console.log("PASS: completed offline/no-selection application shell, signed-out/in/revoked admin, guarded navigation and separate wizard");
+  }
   console.log(
     "PASS: offline setup shell, enrollment, fresh entry, server-side exit, cookie isolation, unauthorized requests, credential redaction, unreachable-SQL recovery" +
       (process.env.IT_ASSETS_HTTP_FIXTURE === "1"

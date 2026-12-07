@@ -544,6 +544,9 @@ export class ControlStore {
   candidate() {
     return this.readSetup<string>("candidate");
   }
+  setupCompleted() {
+    return Boolean(this.readSetup<string>("completedAt"));
+  }
   resumeStep() {
     if (!this.organization()) return "1";
     if (this.state().active) return "5";

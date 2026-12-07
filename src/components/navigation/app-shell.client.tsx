@@ -78,7 +78,7 @@ type AppShellClientProps = {
   children: React.ReactNode;
   initialSidebarCollapsed: boolean;
   visibleNavItemIds: string[];
-  mode?: "inventory" | "control";
+  mode?: "inventory" | "control" | "management";
   controlActions?: React.ReactNode;
 };
 
@@ -134,7 +134,9 @@ export function AppShellClient({
               icon: Settings2,
             },
           ]
-        : navItems.filter((item) => visibleNavItemIds.includes(item.id)),
+        // Management exposes destinations only; each workspace route retains its
+        // authorization. Never fetch inventory roles/data to render recovery UI.
+        : navItems.filter((item) => mode === "management" || visibleNavItemIds.includes(item.id)),
     [visibleNavItemIds, mode],
   );
 
@@ -250,6 +252,7 @@ export function AppShellClient({
                     <div key={href}>
                       <Link
                         href={href}
+                        prefetch={mode === "management" ? false : undefined}
                         className={
                           isActive
                             ? cn(
@@ -298,7 +301,7 @@ export function AppShellClient({
                 isCollapsed ? "px-3 py-4" : "px-4 py-5",
               )}
             >
-              {mode === "control" ? (
+              {mode !== "inventory" ? (
                 <div className="space-y-3">{!isCollapsed && controlActions}<ThemeToggle collapsed={isCollapsed} /></div>
               ) : isCollapsed ? (
                 <div className="flex flex-col items-center gap-2">
@@ -360,7 +363,7 @@ export function AppShellClient({
                 {item.label}
               </Link>
             ))}
-            {mode === "control" && controlActions}
+            {mode !== "inventory" && controlActions}
           </nav>
           <main className="min-w-0 px-4 py-6 lg:px-5 lg:pl-4 2xl:px-7 2xl:pl-5">
             {children}

@@ -6,37 +6,41 @@ export function ControlShell({
   children,
   title,
   active,
+  completed = false,
+  initialSidebarCollapsed = false,
 }: {
   children: React.ReactNode;
   title: string;
   active: boolean;
+  completed?: boolean;
+  initialSidebarCollapsed?: boolean;
 }) {
   const presentation = managed() ? control().presentation() : null;
   return (
     <AppShellClient
-      mode="control"
+      mode={completed ? "management" : "control"}
       appTitle={presentation?.appTitle ?? title}
       branding={presentation?.branding ?? {
         lightLogoUrl: "/branding/asset-tracker-logo-light-transparent.png",
         darkLogoUrl: "/branding/asset-tracker-logo-dark-transparent.png",
       }}
-      initialSidebarCollapsed={false}
+      initialSidebarCollapsed={initialSidebarCollapsed}
       visibleNavItemIds={[]}
-      controlActions={<ControlExit active={active} />}
+      controlActions={<ControlExit active={active} completed={completed} />}
     >
       {children}
     </AppShellClient>
   );
 }
-export function ControlExit({ active }: { active: boolean }) {
+export function ControlExit({ active, completed = false }: { active: boolean; completed?: boolean }) {
   return (
     <div className="flex flex-wrap gap-2">
-      <Form op="exit">
+      {(active || !completed) && <Form op="exit">
         <input type="hidden" name="destination" value="inventory" />
         <Button variant="secondary" type="submit">
           {active ? "Back to IT Assets" : "First-run setup"}
         </Button>
-      </Form>
+      </Form>}
       {active && (
         <Form op="exit">
           <input type="hidden" name="destination" value="settings" />

@@ -80,6 +80,8 @@ test("profile evidence and readiness are bound to exact version, revision and ru
   const dir = mkdtempSync(path.join(tmpdir(), "it-assets-progress-"));
   const s = new ControlStore(dir);
   try {
+    assert.equal(s.setupCompleted(), false);
+    s.enroll(readFileSync(path.join(dir, "bootstrap-token"), "utf8"), "shell@example.invalid", "Disposable completion password", { siteName: "Fixture", appTitle: "Fixture Assets" });
     const profile = profileSchema.parse({
       name: "Disposable",
       provider: "sqlserver",
@@ -118,6 +120,7 @@ test("profile evidence and readiness are bound to exact version, revision and ru
       checkedAt: Date.now(),
     };
     s.markReady(ready);
+    assert.equal(s.setupCompleted(), true);
     assert.ok(isReady(s.readiness(), runtime, s.state(), version, fingerprint));
     assert.equal(
       isReady(
@@ -152,6 +155,7 @@ test("profile evidence and readiness are bound to exact version, revision and ru
     assert.equal(s.readiness(), null);
     assert.throws(() => s.markReady(ready), /compatible/);
     s.activate(null, 1);
+    assert.equal(s.setupCompleted(), true, "Completion survives offline recovery and no selection");
     s.save({ ...profile, name: "Edited" }, id);
     assert.equal(s.inspection(id), null);
     assert.throws(
